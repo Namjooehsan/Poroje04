@@ -7,3 +7,8 @@ __pycache__/
 venv/
 .pytest_cache/
 .coverage
+
+# Never commit bare environment-variable placeholder files
+TELEGRAM_BOT_TOKEN
+TELEGRAM_ADMIN_IDS
+TELEGRAM_WEBHOOK_SECRET

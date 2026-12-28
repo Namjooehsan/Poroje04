@@ -1,6 +1,7 @@
 import os
 import hmac
 import logging
+import uuid
 from datetime import datetime, timezone
 from threading import Lock
 
@@ -9,6 +10,7 @@ from flask import Flask, jsonify, request
 from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
 from dotenv import load_dotenv
+from briefings import save_briefing
 
 load_dotenv()
 logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO"))
@@ -58,8 +60,8 @@ def market_snapshot(symbol="BTCUSDT"):
     }
 
 
-def make_report():
-    symbols = ["BTCUSDT", "ETHUSDT", "BNBUSDT", "SOLUSDT", "XRPUSDT"]
+def make_report(symbols=None):
+    symbols = symbols or ["BTCUSDT", "ETHUSDT", "BNBUSDT", "SOLUSDT", "XRPUSDT"]
     rows = []
     for symbol in symbols:
         try:
@@ -165,11 +167,37 @@ def telegram_webhook():
     user = message.get("from") or {}
     user_id = user.get("id")
     chat_id = str((message.get("chat") or {}).get("id", ""))
-    command = (message.get("text") or "").strip().split()[0].lower() if message.get("text") else ""
-    if not is_admin(user_id):
+    message_text = (message.get("text") or "").strip()
+    parts = message_text.split()
+    command = parts[0].split("@", 1)[0].lower() if parts else ""
+    if command not in {"/sample", "/help"} and not is_admin(user_id):
         return jsonify({"ok": True})
     try:
-        if command == "/draft":
+        if command == "/sample":
+            allowed_symbols = {"BTCUSDT", "ETHUSDT", "BNBUSDT", "SOLUSDT", "XRPUSDT"}
+            requested_symbols = [item.upper() for item in parts[1:]]
+            if not requested_symbols:
+                requested_symbols = ["BTCUSDT"]
+            if len(requested_symbols) > 3 or any(item not in allowed_symbols for item in requested_symbols):
+                telegram_call("sendMessage", {
+                    "chat_id": chat_id,
+                    "text": "برای نمونه رایگان حداکثر ۳ نماد از این فهرست را وارد کنید:\n"
+                            "/sample BTCUSDT ETHUSDT SOLUSDT"
+                })
+                return jsonify({"ok": True})
+            body, data = make_report(requested_symbols)
+            briefing_id = uuid.uuid4().hex
+            created_at = datetime.now(timezone.utc).isoformat()
+            save_briefing(
+                briefing_id, user_id, chat_id, requested_symbols,
+                body, data, created_at
+            )
+            telegram_call("sendMessage", {
+                "chat_id": chat_id,
+                "text": f"نمونه رایگان گزارش بازار | شناسه: {briefing_id[:12]}\n"
+                        f"زمان: {created_at}\n\n{body}"
+            })
+        elif command == "/draft":
             draft_id, body = create_draft()
             keyboard = {"inline_keyboard": [[
                 {"text": "تأیید و انتشار", "callback_data": f"approve:{draft_id}"},
@@ -179,7 +207,10 @@ def telegram_webhook():
                                            "reply_markup": keyboard})
         elif command == "/help":
             telegram_call("sendMessage", {"chat_id": chat_id,
-                "text": "دستورها:\n/draft ساخت پیش‌نویس گزارش\n/help راهنما\n\nانتشار فقط پس از تأیید مدیر انجام می‌شود."})
+                "text": "دستورها:\n/sample [نمادها] دریافت نمونه رایگان (حداکثر ۳ نماد)\n"
+                        "/draft ساخت پیش‌نویس کانال (فقط مدیر)\n/help راهنما\n\n"
+                        "گزارش‌ها اطلاعاتی هستند و توصیه خرید یا فروش نیستند. "
+                        "انتشار کانال فقط پس از تأیید مدیر انجام می‌شود."})
     except Exception:
         log.exception("Telegram command failed")
     return jsonify({"ok": True})

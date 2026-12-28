@@ -1,6 +1,6 @@
 # Market Report Briefing Pack — Revenue Subproduct Proposal
 
-Status: internal proposal only; not implemented, not priced, not for sale.
+Status: isolated MVP implementation added on this branch; free sample only; not priced, not for sale.
 Date: 2026-12-27
 Repository: Namjooehsan/Poroje04
 Branch: revenue/market-report-briefing-pack
@@ -91,9 +91,14 @@ The current README and app.py indicate:
 - The existing tests cover health, invalid webhook secret and symbol validation only.
 - No payment or subscription flow is present in this repository's current app.py.
 
-Therefore this product is NOT ready for sale. First implementation milestones:
-1. Add persistent storage and migrations for briefings.
-2. Add tests for report generation, stale/partial data, authorization and restart persistence.
+Therefore this product is NOT ready for sale. The first isolated implementation slice now includes:
+- A user-initiated `/sample [symbols]` command for up to three supported symbols; no unsolicited messages are sent.
+- SQLite persistence of the sample text, selected symbols, user/chat identifiers, UTC timestamp and source payload.
+- Tests for the sample command, symbol validation and persistence across database connections.
+
+Remaining milestones:
+1. Verify the hosted deployment has a durable volume and configure `BRIEFINGS_DB_PATH`.
+2. Add tests for stale/partial data, authorization boundaries and full restart recovery in the deployment environment.
 3. Add a test-mode Telegram Stars flow with unique payloads, amount/user checks and idempotent fulfillment.
 4. Add /paysupport, refund bookkeeping and reconciliation.
 5. Run sandbox/test-environment end-to-end tests.
@@ -134,4 +139,4 @@ Proceed to implementation only after confirming:
 - tests pass in an isolated environment;
 - the owner approves the exact product description and price.
 
-Until then: concept drafted; no checkout, no public offer, no payment, no production changes.
+Current state: free sample workflow is committed to this isolated branch. No checkout, no price, no live payment, no public commercial offer, no production changes.
